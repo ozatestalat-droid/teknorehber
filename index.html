@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="TeknoRehber">
+<meta name="theme-color" content="#0f172a">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-180.png">
+<title>TeknoRehber</title>
+<style>
+:root{--bg:#f1f5f9;--card:#fff;--fg:#0f172a;--mut:#64748b;--ac:#2563eb;--ok:#15803d;--no:#b91c1c}
+@media(prefers-color-scheme:dark){:root{--bg:#0b1120;--card:#1e293b;--fg:#e2e8f0;--mut:#94a3b8;--ac:#60a5fa;--ok:#4ade80;--no:#f87171}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.5 -apple-system,system-ui,sans-serif}
+header{position:sticky;top:0;background:var(--bg);padding:calc(env(safe-area-inset-top) + 10px) 16px 8px}
+h1{font-size:22px;margin:0}
+#st{color:var(--mut);font-size:13px}
+main{padding:4px 12px calc(env(safe-area-inset-bottom) + 90px)}
+.card,details{background:var(--card);border-radius:14px;padding:14px;margin:10px 0}
+.card h3{margin:0 0 6px;font-size:17px}
+.mut{color:var(--mut);font-size:13px}
+a{color:var(--ac)}
+summary{font-weight:600;font-size:17px}
+button.opt{display:block;width:100%;text-align:left;margin:6px 0;padding:10px;border-radius:10px;border:1px solid var(--mut);background:none;color:var(--fg);font:inherit}
+button.ok{border-color:var(--ok);color:var(--ok);font-weight:600}
+button.no{border-color:var(--no);color:var(--no)}
+nav{position:fixed;bottom:0;left:0;right:0;display:flex;background:var(--card);padding-bottom:env(safe-area-inset-bottom)}
+nav button{flex:1;border:0;background:none;color:var(--mut);font-size:12px;padding:12px 2px}
+nav button.on{color:var(--ac);font-weight:700}
+</style>
+</head>
+<body>
+<header><h1 id="title"></h1><div id="st"></div></header>
+<main id="main"></main>
+<nav id="nav"></nav>
+<script src="data.js"></script>
+<script>
+const TABS=[["parts","Bileşenler"],["ai","Yapay Zekâ"],["phone","Telefon"],["tablet","Tablet"]];
+let tab="parts",news={updated:null,items:[]};
+const $=id=>document.getElementById(id);
+function el(tag,text,cls){const e=document.createElement(tag);if(text)e.textContent=text;if(cls)e.className=cls;return e}
+function status(){
+  const t=news.updated?"Son haber güncellemesi: "+new Date(news.updated).toLocaleString("tr-TR"):"Henüz haber indirilmedi";
+  $("st").textContent=(navigator.onLine?"":"Çevrimdışı · ")+t;
+}
+function renderParts(){
+  for(const p of PARTS){
+    const d=el("details");
+    d.append(el("summary",p.name),el("p",p.def));
+    const ex=el("p");ex.append(el("b","Örnek: "),p.example);d.append(ex);
+    d.append(el("p","Uygulama soruları","mut"));
+    p.questions.forEach(([q,opts,right,why],i)=>{
+      const good=opts[right];opts=[...opts].sort(()=>Math.random()-.5);right=opts.indexOf(good);
+      const box=el("div");box.append(el("p",(i+1)+". "+q));
+      const note=el("p","","mut");
+      const btns=opts.map((o,j)=>{const b=el("button",o,"opt");b.onclick=()=>{
+        btns.forEach((x,k)=>{x.className="opt"+(k===right?" ok":k===j?" no":"")});
+        note.textContent=(j===right?"Doğru. ":"Yanlış. ")+why;};return b});
+      box.append(...btns,note);d.append(box);
+    });
+    $("main").append(d);
+  }
+}
+function renderNews(){
+  const list=news.items.filter(n=>n.cats.includes(tab));
+  if(!list.length){$("main").append(el("div","Bu sekmede haber yok. İnternete bağlanıp uygulamayı yeniden açın.","card"));return}
+  for(const n of list){
+    const c=el("div","","card");
+    c.append(el("h3",n.title),el("div",n.source+(n.date?" · "+new Date(n.date).toLocaleString("tr-TR"):""),"mut"),el("p",n.summary));
+    if(/^https?:/.test(n.link)){const a=el("a","Haberin tamamı (internet gerekir)");a.href=n.link;a.target="_blank";a.rel="noopener";c.append(a)}
+    $("main").append(c);
+  }
+}
+function render(){
+  $("main").replaceChildren();
+  $("title").textContent=TABS.find(t=>t[0]===tab)[1];
+  [...$("nav").children].forEach((b,i)=>b.className=TABS[i][0]===tab?"on":"");
+  tab==="parts"?renderParts():renderNews();
+  status();scrollTo(0,0);
+}
+async function load(){
+  try{const r=await fetch("news.json",{cache:"no-store"});if(r.ok)news=await r.json()}catch(e){}
+  if(tab!=="parts")render();else status();
+}
+for(const [id,name] of TABS){const b=el("button",name);b.onclick=()=>{tab=id;render()};$("nav").append(b)}
+render();
+if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").then(()=>navigator.serviceWorker.ready).then(load);else load();
+document.addEventListener("visibilitychange",()=>{if(!document.hidden)load()});
+addEventListener("online",load);addEventListener("offline",status);
+</script>
+</body>
+</html>
